@@ -145,7 +145,7 @@ async def seed_demo() -> None:
     sales, service, techs = ids["sales"], ids["service"], ids["technician"]
 
     for i, v in enumerate(VEHICLES):
-        await db.vehicles.insert_one({"_id": new_id(), "status": "available", **v, "year": 2026, "images": [], "spin": [],
+        await db.vehicles.insert_one({"_id": new_id(), "status": "available", **v, "year": 2026, "images": [], "videos": [], "spin": [],
                                       "panorama": "", "published": True, "createdAt": t - timedelta(days=40 - i)})
 
     plans = []

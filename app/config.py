@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     FCM_PROJECT_ID: str = ""
     FCM_SERVICE_ACCOUNT_JSON: str = ""
 
+    CLOUDINARY_URL: str = ""
+    PUBLIC_API_URL: str = "http://localhost:8000"
+
     ALERT_CALL_SECONDS: int = 120
     ALERT_ESCALATE_SECONDS: int = 300
 

@@ -4,7 +4,10 @@ from contextlib import asynccontextmanager
 
 import socketio
 from fastapi import FastAPI
+import os
+
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.alerts import escalation_loop
 from app.config import settings
@@ -33,6 +36,11 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list or ["*"], al
 
 for r in (auth, staff, customers, vehicles, leads, packages, bookings, broadcasts, notifications, dashboard, public, owner):
     app.include_router(r.router, prefix="/api")
+
+
+_media = os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
+os.makedirs(_media, exist_ok=True)
+app.mount("/media", StaticFiles(directory=_media), name="media")
 
 
 @app.get("/api/health")

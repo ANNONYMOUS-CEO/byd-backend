@@ -11,3 +11,4 @@ python-socketio>=5.11.0
 python-multipart>=0.0.9
 google-auth>=2.28.0
 mongomock-motor>=0.0.29
+cloudinary>=1.38.0

@@ -42,6 +42,18 @@ Open:
 
 For a quick try without MongoDB, set `USE_MOCK_DB=true` in `backend/.env` (data resets on restart).
 
+### Demo data
+
+On first start (`SEED_DEMO=true`, empty database) the API loads a business already running: 10 staff, 10 cars in
+stock, 4 care packages, 30 customers (22 with packages, 2 expiring soon), about 60 past service visits with ratings,
+today's live workshop board (waiting, accepted, checked in, in service, ready), a website guest repair request,
+24 buyer leads in every stage, past broadcasts and unread alerts. Before showing the MD, reset it to fresh data:
+
+```powershell
+cd backend
+python -m app.seed --reset
+```
+
 ### Demo logins (password for all: `Demo@2026`)
 
 | Role | Email |
@@ -57,6 +69,11 @@ Sample owners: `TOBI-SEAL` (Black card, changed ID once) and `AB-7K4Q9` (Hauwa).
 With `DEMO_MODE=true` and no SMS set up, the 4-digit access code is shown on screen.
 
 ## Phase 1: the public website (anyone, no account)
+
+The website is the company's full site: home (hero, featured cars, ownership, BYD technology, "Electric makes sense
+in Nigeria" with a Naira savings calculator, charging and FAQs, About BYD), plus Showroom, Service, Packages,
+Charging, About, Contact and Help on the road. The **Quick start** button (header and home page) opens `/start`:
+a focused "What would you like to do?" screen that leads straight into each task.
 
 Everything on the website works without registering, a QR or an Owner ID:
 

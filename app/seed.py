@@ -1,5 +1,12 @@
-"""Realistic sample data for the demo. Runs once, only when the database is empty."""
+"""Realistic demo data so the app can be tested as a business already running on it.
+
+Runs automatically on first start when SEED_DEMO=true and the database is empty.
+Reset any time (works with MongoDB Atlas too):   python -m app.seed --reset
+"""
+import asyncio
 import random
+import secrets
+import sys
 from datetime import timedelta
 
 from app.catalog import BENEFIT_LABELS, SERVICE_BY_KEY, VAT_RATE
@@ -14,9 +21,11 @@ STAFF = [
     ("manager", "Aisha Bello", "manager@demo.autosuite", "+2348030000002"),
     ("sales", "Chinedu Okafor", "sales@demo.autosuite", "+2348030000003"),
     ("sales", "Fatima Yusuf", "fatima@demo.autosuite", "+2348030000004"),
+    ("sales", "David Akpan", "david@demo.autosuite", "+2348030000009"),
     ("service", "Musa Ibrahim", "service@demo.autosuite", "+2348030000005"),
     ("service", "Grace Eze", "grace@demo.autosuite", "+2348030000006"),
     ("technician", "Samuel Danjuma", "tech@demo.autosuite", "+2348030000007"),
+    ("technician", "Ibrahim Lawal", "tech2@demo.autosuite", "+2348030000010"),
     ("frontdesk", "Blessing Okon", "desk@demo.autosuite", "+2348030000008"),
 ]
 
@@ -37,6 +46,10 @@ VEHICLES = [
          description="A boxy seven-seat family SUV with all-wheel drive and plug-in flexibility."),
     dict(model="BYD Seagull", trim="Freedom", powertrain="EV", bodyType="Hatchback", price=39000000, colorHex="#9ad3c8", color="Mint", rangeKm=405, seats=4, powerHp=74,
          description="The small, smart electric city car."),
+    dict(model="BYD Atto 2", trim="Boost", powertrain="EV", bodyType="SUV", price=36500000, colorHex="#3a6ea5", color="Cosmos Blue", rangeKm=312, seats=5, powerHp=174, status="reserved",
+         description="A compact electric SUV that's easy on the wallet."),
+    dict(model="BYD Shark 6", trim="DMO 4WD", powertrain="PHEV", bodyType="SUV", price=None, colorHex="#5b5f63", color="Gunmetal", rangeKm=840, seats=5, powerHp=430,
+         description="A plug-in hybrid pick-up for work and weekend adventures."),
 ]
 
 PLANS = [
@@ -54,123 +67,235 @@ PLANS = [
          discounts={"labour": 10, "parts": 10, "nextCar": 5}),
 ]
 
-CUSTOMERS = [
-    ("Tobi Adeyemi", "+2348031112222", "tobi@example.com", "BYD Seal", "ABJ 482 KD", "TOBI-SEAL"),
-    ("Hauwa Sani", "+2348032223333", "hauwa@example.com", "BYD Atto 3", "ABJ 115 GW", "AB-7K4Q9"),
-    ("Emeka Nwosu", "+2348033334444", "emeka@example.com", "BYD Song Plus DM-i", "KUJ 903 AA", None),
-    ("Zainab Lawal", "+2348034445555", "zainab@example.com", "BYD Dolphin", "ABJ 776 MT", None),
-    ("Ifeanyi Obi", "+2348035556666", "ifeanyi@example.com", "BYD Leopard 5", "RBC 221 AB", None),
-    ("Ngozi Udo", "+2348036667777", "ngozi@example.com", "BYD Sealion 7", "ABJ 330 WZ", None),
-    ("Abdullahi Musa", "+2348037778888", "", "BYD Seagull", "GWA 512 KD", None),
-    ("Kemi Bankole", "+2348038889999", "kemi@example.com", "BYD Ti7 DM-p", "ABJ 909 AS", None),
-    ("Yusuf Garba", "+2348039990000", "yusuf@example.com", "BYD Atto 3", "BWR 144 AB", None),
-    ("Chiamaka Ibe", "+2348031230001", "chiamaka@example.com", "BYD Seal", "ABJ 601 MA", None),
-    ("Olumide Ajayi", "+2348031230002", "olumide@example.com", "BYD Song Plus DM-i", "ABJ 287 GK", None),
-    ("Halima Ahmed", "+2348031230003", "halima@example.com", "BYD Dolphin", "ABJ 450 JB", None),
-]
+FIRST = ["Tobi", "Hauwa", "Emeka", "Zainab", "Ifeanyi", "Ngozi", "Abdullahi", "Kemi", "Yusuf", "Chiamaka", "Olumide", "Halima",
+         "Segun", "Amina", "Uche", "Funmi", "Bashir", "Adaeze", "Tunde", "Maryam", "Obinna", "Bisola", "Sani", "Ebere",
+         "Kelechi", "Rukayat", "Femi", "Nkechi", "Aliyu", "Temitope"]
+LAST = ["Adeyemi", "Sani", "Nwosu", "Lawal", "Obi", "Udo", "Musa", "Bankole", "Garba", "Ibe", "Ajayi", "Ahmed", "Ola",
+        "Bello", "Okeke", "Adebayo", "Umar", "Eze", "Balogun", "Idris", "Okafor", "Coker", "Abubakar", "Onu", "Nnaji",
+        "Salami", "Oyelaran", "Chukwu", "Danladi", "Afolabi"]
+TITLES = ["", "", "", "", "Dr. ", "Engr. ", "Barr. ", "Chief "]
+AREAS = ["Maitama", "Asokoro", "Wuse 2", "Guzape", "Gwarinpa", "Jabi", "Katampe", "Life Camp", "Lokogoma", "Kado"]
+PLATE_LGAS = ["ABJ", "KUJ", "GWA", "BWR", "RBC", "AMC"]
+LEAD_NAMES = ["Rasheed Bello", "Amaka Eze", "Dr. Kunle Ade", "Maryam Idris", "Segun Ola", "Federal Agency Fleet Unit",
+              "Peter Okon", "Bisi Coker", "Usman Bala", "Joy Nnaji", "Hadiza Yakubu", "Victor Etim", "Grace Amadi",
+              "Lanre Bakare", "Zara Mohammed", "Chidi Obi", "Ruth Abah", "Ahmed Tijani", "Patience Ekwueme",
+              "NGO Logistics Desk", "Ikenna Ude", "Sadiya Bala", "Kolawole Peters", "Ese Omoregie"]
+RATING_COMMENTS = ["Fast and professional.", "Car came back spotless.", "Great communication, thank you.", "", "", "Quick turnaround."]
 
-LEADS = [
-    ("test_drive", "Rasheed Bello", "+2348051110001", "BYD Sealion 7", "new"),
-    ("quote", "Amaka Eze", "+2348051110002", "BYD Seal", "contacted"),
-    ("video_walkaround", "Dr. Kunle Ade", "+2348051110003", "BYD Leopard 5", "test_drive"),
-    ("test_drive", "Maryam Idris", "+2348051110004", "BYD Atto 3", "negotiation"),
-    ("trade_in", "Segun Ola", "+2348051110005", "BYD Song Plus DM-i", "reserved"),
-    ("quote", "Federal Agency Fleet Unit", "+2348051110006", "BYD Dolphin x 5", "negotiation"),
-    ("package", "Peter Okon", "+2348051110007", "CarePlus 2-Year EV", "new"),
-    ("test_drive", "Bisi Coker", "+2348051110008", "BYD Seagull", "sold"),
-    ("quote", "Usman Bala", "+2348051110009", "BYD Ti7 DM-p", "sold"),
-    ("contact", "Joy Nnaji", "+2348051110010", "", "lost"),
-]
+
+def plate(rnd):
+    return f"{rnd.choice(PLATE_LGAS)} {rnd.randint(100, 999)} {rnd.choice('ABCDEFGHJKLMNPRSTUVWXYZ')}{rnd.choice('ABCDEFGHJKLMNPRSTUVWXYZ')}"
+
+
+def owner_code(rnd):
+    return "AB-" + "".join(rnd.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(5))
+
+
+def booking_doc(rnd, cust, svc, when, status, names, advisor, tech=None, pkg=None, staff_owner=None, guest=False):
+    covered = pkg is not None
+    if covered:
+        items = [{"label": f"{svc['label']} ({cust['vehicles'][0]['model']})", "amount": svc["price"]},
+                 {"label": f"Covered by {pkg['planName']}", "amount": -svc["price"]}]
+        doc = {"type": "voucher", "number": short_code("VC"), "items": items, "subtotal": 0, "vat": 0, "total": 0, "issuedAt": when}
+    elif svc["key"] == "repair":
+        doc = {"type": "estimate", "number": short_code("INV"), "items": [{"label": svc["label"], "amount": 0}],
+               "subtotal": 0, "vat": 0, "total": 0, "issuedAt": when}
+    else:
+        vat = round(svc["price"] * VAT_RATE)
+        doc = {"type": "invoice", "number": short_code("INV"), "items": [{"label": svc["label"], "amount": svc["price"]}],
+               "subtotal": svc["price"], "vat": vat, "total": svc["price"] + vat, "issuedAt": when}
+    flow = ["booked", "accepted", "checked_in", "in_service", "ready", "collected"]
+    upto = flow.index(status)
+    gaps = [0, rnd.randint(2, 9), 35, 50, 150, 200]
+    timeline = [{"status": s, "at": when + timedelta(minutes=gaps[i]), "by": ("website" if guest else "owner") if i == 0 else names[advisor]}
+                for i, s in enumerate(flow[: upto + 1])]
+    b = {
+        "_id": new_id(), "ref": short_code("SV"), "customerId": None if guest else cust["_id"],
+        "ownerId": None if guest else cust["ownerId"], "guest": guest, "trackToken": secrets.token_urlsafe(12),
+        "source": "website" if guest else "owner", "customerName": cust["name"], "customerPhone": cust["phone"],
+        "vehicle": cust["vehicles"][0], "service": svc["key"], "serviceLabel": svc["label"],
+        "mode": "come_to_me" if svc["key"] == "roadside" else "branch", "scheduledAt": when,
+        "location": {"lat": 9.0579, "lng": 7.4951, "address": "Near Jabi Lake Mall"} if svc["key"] == "roadside" else None,
+        "notes": "", "coverage": {"covered": covered, "packageId": pkg["_id"] if pkg else None,
+                                  "planName": pkg["planName"] if pkg else None, "benefit": svc["benefit"]},
+        "document": doc, "status": status, "timeline": timeline,
+        "assignedTo": advisor if upto >= 1 else None, "assignedName": names[advisor] if upto >= 1 else None,
+        "acceptedAt": timeline[1]["at"] if upto >= 1 else None,
+        "technicianId": tech, "technicianName": names.get(tech) if tech else None,
+        "staffOwner": staff_owner, "alert": {"callPlaced": True, "escalated": True},
+        "rating": None, "redeemed": status == "collected" and covered, "createdAt": when,
+    }
+    if status == "collected" and rnd.random() < 0.8:
+        b["rating"] = {"stars": rnd.choice([4, 5, 5, 5, 5]), "comment": rnd.choice(RATING_COMMENTS), "at": when + timedelta(hours=5)}
+    return b
+
+
+async def seed_demo() -> None:
+    t = now()
+    rnd = random.Random(2026)
+
+    ids, names = {}, {}
+    for role, name, email, phone in STAFF:
+        uid = new_id()
+        ids.setdefault(role, []).append(uid)
+        names[uid] = name
+        await db.users.insert_one({"_id": uid, "role": role, "name": name, "email": email, "phone": phone,
+                                   "passwordHash": hash_secret(DEMO_PASSWORD), "active": True,
+                                   "onDuty": role == "service", "createdAt": t - timedelta(days=300)})
+    sales, service, techs = ids["sales"], ids["service"], ids["technician"]
+
+    for i, v in enumerate(VEHICLES):
+        await db.vehicles.insert_one({"_id": new_id(), "status": "available", **v, "year": 2026, "images": [], "spin": [],
+                                      "panorama": "", "published": True, "createdAt": t - timedelta(days=40 - i)})
+
+    plans = []
+    for p in PLANS:
+        doc = {"_id": new_id(), **{k: v for k, v in p.items() if k != "benefits"},
+               "benefits": [{"key": k, "qty": q} for k, q in p["benefits"]], "extras": ["24-hour support line"],
+               "active": True, "createdAt": t - timedelta(days=200)}
+        plans.append(doc)
+        await db.package_plans.insert_one(doc)
+
+    models = [v["model"] for v in VEHICLES]
+    customers = []
+    for i in range(30):
+        name = f"{TITLES[i % len(TITLES)] if i > 1 else ''}{FIRST[i]} {LAST[i]}"
+        model = "BYD Seal" if i == 0 else "BYD Atto 3" if i == 1 else rnd.choice(models)
+        joined = t - timedelta(days=rnd.randint(1, 25) if i in (5, 9, 14, 21, 27) else rnd.randint(30, 330))
+        staff_id = None if i in (13, 26) else sales[i % len(sales)]
+        oid, history, changed = owner_code(rnd), [], False
+        if i == 0:
+            history, oid, changed = [oid], "TOBI-SEAL", True
+        elif i == 1:
+            oid = "AB-7K4Q9"
+        email = None if i % 7 == 6 else f"{FIRST[i].lower()}.{LAST[i].lower()}@example.com"
+        c = {"_id": new_id(), "ownerId": oid, "ownerIdHistory": history, "ownerIdChanged": changed, "name": name,
+             "phone": f"+234803{1000000 + i * 7919:07d}"[:14], "email": email, "address": f"{rnd.choice(AREAS)}, Abuja",
+             "birthday": "", "notes": "Registered from the website" if staff_id is None else "",
+             "consent": {"marketing": i % 9 != 8, "at": joined, "by": staff_id or "website"},
+             "vehicles": [{"id": new_id()[:10], "model": model, "plate": plate(rnd), "vin": f"LGXC{rnd.randint(10**12, 10**13 - 1)}",
+                           "color": rnd.choice(["White", "Black", "Grey", "Blue", "Red", "Green"]), "year": rnd.choice([2024, 2025, 2026])}],
+             "staffId": staff_id, "cardStatus": "active", "createdAt": joined, "createdBy": staff_id or "website"}
+        customers.append(c)
+        await db.customers.insert_one(c)
+
+    # Packages: most owners have one; a few sold this month; a few about to expire
+    pkgs = {}
+    for i, c in enumerate(customers):
+        if i % 5 == 4 or c["staffId"] is None:
+            continue
+        hybrid = any(k in c["vehicles"][0]["model"] for k in ("DM", "Leopard", "Shark"))
+        options = [p for p in plans if (p["vehicleClass"] != "ev") == hybrid]
+        plan = options[0] if i in (0, 3, 8) else rnd.choice(options)
+        if i in (5, 6, 17):
+            start = t - timedelta(days=rnd.randint(1, 10))          # sold this month
+        elif i in (1, 2):
+            start = t - timedelta(days=30 * plan["durationMonths"] - 12)  # ends in ~12 days
+        else:
+            start = max(c["createdAt"] + timedelta(days=1), t - timedelta(days=30 * plan["durationMonths"] - 40))
+        pk = {"_id": new_id(), "customerId": c["_id"], "planId": plan["_id"], "planName": plan["name"], "tier": plan["tier"],
+              "price": plan["price"], "startDate": start, "endDate": start + timedelta(days=30 * plan["durationMonths"]),
+              "benefits": [{"key": b["key"], "label": BENEFIT_LABELS[b["key"]], "total": b["qty"], "used": 0} for b in plan["benefits"]],
+              "discounts": plan["discounts"], "extras": plan["extras"], "status": "active",
+              "soldBy": c["staffId"], "soldByName": names[c["staffId"]], "paymentRef": f"PAY-{rnd.randint(100000, 999999)}"}
+        pkgs[c["_id"]] = pk
+
+    # Service history (collected, most rated), deducting package benefits as the real app does
+    for i, c in enumerate(customers):
+        pk = pkgs.get(c["_id"])
+        for k in range(rnd.randint(1, 4)):
+            when = c["createdAt"] + timedelta(days=15 + k * rnd.randint(25, 60), hours=rnd.randint(8, 16))
+            if when > t - timedelta(days=1):
+                break
+            svc = SERVICE_BY_KEY[rnd.choice(["maintenance", "car_wash", "car_wash", "ac_service", "charging", "inspection", "repair"])]
+            use_pkg = pk if (pk and svc["benefit"] and when >= pk["startDate"]) else None
+            if use_pkg:
+                ben = next((b for b in use_pkg["benefits"] if b["key"] == svc["benefit"]), None)
+                if ben and ben["used"] < ben["total"]:
+                    ben["used"] += 1
+                else:
+                    use_pkg = None
+            b = booking_doc(rnd, c, svc, when, "collected", names, rnd.choice(service), rnd.choice(techs), use_pkg, c["staffId"])
+            await db.bookings.insert_one(b)
+            if use_pkg:
+                await db.redemptions.insert_one({"_id": new_id(), "packageId": use_pkg["_id"], "customerId": c["_id"],
+                                                 "benefit": svc["benefit"], "bookingId": b["_id"], "by": b["assignedTo"], "at": when})
+    for pk in pkgs.values():
+        await db.customer_packages.insert_one(pk)
+
+    # Today's live workshop board
+    live = [(3, "maintenance", "in_service", 150), (7, "ac_service", "in_service", 95), (10, "car_wash", "ready", 180),
+            (12, "inspection", "checked_in", 40), (16, "maintenance", "accepted", 20), (19, "charging", "booked", 4)]
+    for idx, key, status, mins_ago in live:
+        c = customers[idx]
+        b = booking_doc(rnd, c, SERVICE_BY_KEY[key], t - timedelta(minutes=mins_ago), status, names,
+                        service[idx % 2], techs[idx % 2] if status in ("in_service", "ready", "checked_in") else None,
+                        pkgs.get(c["_id"]), c["staffId"])
+        await db.bookings.insert_one(b)
+    tomorrow = (t + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+    b = booking_doc(rnd, customers[22], SERVICE_BY_KEY["maintenance"], tomorrow, "booked", names, service[0], None,
+                    pkgs.get(customers[22]["_id"]), customers[22]["staffId"])
+    b["createdAt"] = t - timedelta(minutes=30)
+    await db.bookings.insert_one(b)
+    guest = {"_id": None, "ownerId": None, "name": "Kunle Bakare", "phone": "+2348091234567",
+             "vehicles": [{"id": "guest", "model": "BYD Song Plus DM-i", "plate": "ABJ 612 KL"}]}
+    g = booking_doc(rnd, guest, SERVICE_BY_KEY["repair"], t - timedelta(minutes=12), "booked", names, service[0], guest=True)
+    g["notes"] = "Squeaking noise when braking"
+    g["mode"] = "now"
+    await db.bookings.insert_one(g)
+
+    # Buyer leads in every stage (some arrived today and are waiting to be called)
+    types = ["test_drive", "quote", "video_walkaround", "trade_in", "package", "test_drive", "quote", "contact"]
+    stages = ["new", "new", "new", "new", "contacted", "contacted", "test_drive", "test_drive", "negotiation", "negotiation",
+              "reserved", "reserved", "sold", "sold", "sold", "sold", "lost", "lost", "new", "contacted", "test_drive",
+              "negotiation", "sold", "lost"]
+    for i, name in enumerate(LEAD_NAMES):
+        stage = stages[i]
+        created = t - timedelta(minutes=rnd.randint(5, 300)) if stage == "new" and i < 4 else t - timedelta(days=rnd.randint(1, 40))
+        stage_at = t - timedelta(days=rnd.randint(0, 12)) if stage == "sold" and i < 15 else created + timedelta(days=rnd.randint(0, 5))
+        typ = "trade_in" if i == 4 else types[i % len(types)]
+        model = "BYD Dolphin x 5" if "Fleet" in name else rnd.choice(models)
+        msg = "Current car: 2016 Toyota Camry, 110,000 km." if typ == "trade_in" else ""
+        await db.leads.insert_one({"_id": new_id(), "type": typ, "name": name, "phone": f"+234805{2000000 + i * 3571:07d}"[:14],
+                                   "email": None, "model": model, "vehicleId": "", "preferredDate": "", "message": msg,
+                                   "source": rnd.choice(["website", "website", "instagram", "walk-in", "referral"]),
+                                   "stage": stage, "staffId": None if stage == "new" else sales[i % len(sales)],
+                                   "stageAt": stage_at, "notes": [], "ip": "seed", "createdAt": created})
+
+    # Broadcast history and a few unread alerts for managers
+    for subj, seg, days, rec in [("Free battery health check this week", "all", 21, 27), ("Your package renewal offer", "package_expiring", 9, 2),
+                                 ("New arrival: BYD Shark 6", "mine", 4, 9)]:
+        sender = ids["manager"][0] if seg != "mine" else sales[0]
+        await db.broadcasts.insert_one({"_id": new_id(), "subject": subj, "body": subj, "segment": seg, "model": "",
+                                        "senderId": sender, "senderName": names[sender], "recipients": rec,
+                                        "emailsQueued": rec - 2, "emailsSent": rec - 2, "pushSent": rec // 2, "inApp": rec,
+                                        "createdAt": t - timedelta(days=days)})
+    for uid in ids["md"] + ids["manager"]:
+        for title, body, link in [("2 packages ending this month", "Hauwa and Emeka's packages end soon. A renewal email is ready.", "/ops/broadcast"),
+                                  ("New lead: Trade-in", "Segun Ola · BYD Song Plus DM-i", "/ops/leads")]:
+            await db.notifications.insert_one({"_id": new_id(), "to": uid, "title": title, "body": body, "link": link,
+                                               "kind": "info", "read": False, "createdAt": t - timedelta(hours=rnd.randint(1, 20))})
+    await db.owner_messages.insert_one({"_id": new_id(), "customerId": customers[0]["_id"], "reason": "lights_on",
+                                        "text": "Your car's lights are on.", "ip": "seed", "at": t - timedelta(days=3)})
 
 
 async def seed_if_empty() -> bool:
     if await db.users.count_documents({}) > 0:
         return False
-    t = now()
-    rnd = random.Random(7)
-
-    staff_ids = {}
-    for role, name, email, phone in STAFF:
-        uid = new_id()
-        staff_ids.setdefault(role, []).append(uid)
-        await db.users.insert_one({"_id": uid, "role": role, "name": name, "email": email, "phone": phone,
-                                   "passwordHash": hash_secret(DEMO_PASSWORD), "active": True,
-                                   "onDuty": role == "service", "createdAt": t - timedelta(days=200)})
-
-    for i, v in enumerate(VEHICLES):
-        await db.vehicles.insert_one({"_id": new_id(), **v, "year": 2026, "status": "available", "images": [], "spin": [],
-                                      "panorama": "", "published": True, "createdAt": t - timedelta(days=30 - i)})
-
-    plan_docs = []
-    for p in PLANS:
-        doc = {"_id": new_id(), **{k: v for k, v in p.items() if k != "benefits"},
-               "benefits": [{"key": k, "qty": q} for k, q in p["benefits"]], "extras": ["24-hour support line"],
-               "active": True, "createdAt": t - timedelta(days=120)}
-        plan_docs.append(doc)
-        await db.package_plans.insert_one(doc)
-
-    sales = staff_ids["sales"]
-    service_ids = staff_ids["service"]
-    names = {u["_id"]: u["name"] async for u in db.users.find({})}
-    for idx, (name, phone, email, model, plate, owner_id) in enumerate(CUSTOMERS):
-        cid = new_id()
-        joined = t - timedelta(days=rnd.randint(10, 300))
-        oid = owner_id if owner_id and owner_id.startswith("AB-") else f"AB-{''.join(rnd.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(5))}"
-        history = []
-        changed = False
-        if owner_id and not owner_id.startswith("AB-"):
-            history, oid, changed = [oid], owner_id, True
-        staff_id = sales[idx % len(sales)]
-        await db.customers.insert_one({
-            "_id": cid, "ownerId": oid, "ownerIdHistory": history, "ownerIdChanged": changed,
-            "name": name, "phone": phone, "email": email or None, "address": "Abuja", "birthday": "", "notes": "",
-            "consent": {"marketing": True, "at": joined, "by": staff_id},
-            "vehicles": [{"id": new_id()[:10], "model": model, "plate": plate, "vin": "", "color": "", "year": 2025}],
-            "staffId": staff_id, "cardStatus": "active", "createdAt": joined, "createdBy": staff_id})
-
-        is_hybrid = "DM" in model or "Leopard" in model
-        if idx < 8:  # most owners bought a package
-            plan = [p for p in plan_docs if (p["vehicleClass"] != "ev") == is_hybrid][idx % 2]
-            start = joined + timedelta(days=1)
-            used = {"maintenance": rnd.randint(0, 2), "car_wash": rnd.randint(2, 20), "charging": rnd.randint(0, 6)}
-            await db.customer_packages.insert_one({
-                "_id": new_id(), "customerId": cid, "planId": plan["_id"], "planName": plan["name"], "tier": plan["tier"],
-                "price": plan["price"], "startDate": start, "endDate": start + timedelta(days=30 * plan["durationMonths"]),
-                "benefits": [{"key": b["key"], "label": BENEFIT_LABELS[b["key"]], "total": b["qty"],
-                              "used": min(b["qty"], used.get(b["key"], 0))} for b in plan["benefits"]],
-                "discounts": plan["discounts"], "extras": plan["extras"], "status": "active",
-                "soldBy": staff_id, "soldByName": names[staff_id], "paymentRef": ""})
-
-        # past service history with ratings
-        for k in range(rnd.randint(0, 2)):
-            svc = SERVICE_BY_KEY[rnd.choice(["maintenance", "car_wash", "ac_service", "charging", "inspection"])]
-            when = joined + timedelta(days=20 + k * 40)
-            if when > t:
-                continue
-            adv = service_ids[k % len(service_ids)]
-            total = round(svc["price"] * (1 + VAT_RATE))
-            await db.bookings.insert_one({
-                "_id": new_id(), "ref": short_code("SV"), "customerId": cid, "ownerId": oid, "customerName": name,
-                "customerPhone": phone, "vehicle": {"model": model, "plate": plate}, "service": svc["key"],
-                "serviceLabel": svc["label"], "mode": "branch", "scheduledAt": when, "location": None, "notes": "",
-                "coverage": {"covered": False, "packageId": None, "planName": None, "benefit": svc["benefit"]},
-                "document": {"type": "invoice", "number": short_code("INV"),
-                             "items": [{"label": svc["label"], "amount": svc["price"]}], "subtotal": svc["price"],
-                             "vat": total - svc["price"], "total": total, "issuedAt": when},
-                "status": "collected",
-                "timeline": [{"status": s, "at": when + timedelta(minutes=m), "by": names[adv]}
-                             for s, m in [("booked", 0), ("accepted", rnd.randint(2, 9)), ("checked_in", 40),
-                                          ("in_service", 55), ("ready", 150), ("collected", 200)]],
-                "assignedTo": adv, "assignedName": names[adv], "acceptedAt": when + timedelta(minutes=rnd.randint(2, 9)),
-                "staffOwner": staff_id, "alert": {"callPlaced": False, "escalated": False},
-                "rating": {"stars": rnd.choice([4, 5, 5, 5]), "comment": "", "at": when + timedelta(hours=5)},
-                "redeemed": True, "createdAt": when})
-
-    for i, (kind, name, phone, model, stage) in enumerate(LEADS):
-        await db.leads.insert_one({"_id": new_id(), "type": kind, "name": name, "phone": phone, "email": None,
-                                   "model": model, "vehicleId": "", "preferredDate": "", "message": "",
-                                   "source": rnd.choice(["website", "instagram", "walk-in", "referral"]),
-                                   "stage": stage, "staffId": None if stage == "new" else sales[i % len(sales)],
-                                   "stageAt": t - timedelta(days=rnd.randint(0, 20)), "notes": [], "ip": "seed",
-                                   "createdAt": t - timedelta(days=rnd.randint(0, 25))})
+    await seed_demo()
     return True
+
+
+async def reset() -> None:
+    for name in ["users", "customers", "vehicles", "package_plans", "customer_packages", "redemptions", "bookings", "leads",
+                 "broadcasts", "notifications", "owner_messages", "otps", "scan_log", "device_tokens", "activity"]:
+        await db[name].delete_many({})
+    await seed_demo()
+
+
+if __name__ == "__main__":
+    if "--reset" in sys.argv:
+        asyncio.run(reset())
+        print("Demo data reset. Staff password:", DEMO_PASSWORD)
+    else:
+        print("Usage: python -m app.seed --reset   (wipes the database and loads fresh demo data)")

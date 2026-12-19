@@ -92,10 +92,21 @@ async def send_whatsapp(to: str, body: str) -> bool:
 
 
 async def send_sms(to: str, body: str) -> bool:
+    """Send a text to a customer or staff phone: SMS and, when set up, WhatsApp too."""
     if not to:
         return False
-    if not _twilio_ready() and settings.TWILIO_WA_FROM:
-        return await send_whatsapp(to, body)
+    wa = settings.WHATSAPP_ENABLED and settings.TWILIO_WA_FROM
+    if not _twilio_ready():
+        if wa:
+            return await send_whatsapp(to, body)
+        log.info("[sms:dev] to=%s body=%s", to, body)
+        return False
+    sms_ok = await _send_sms_only(to, body)
+    wa_ok = await send_whatsapp(to, body) if wa else False
+    return sms_ok or wa_ok
+
+
+async def _send_sms_only(to: str, body: str) -> bool:
     if not _twilio_ready():
         log.info("[sms:dev] to=%s body=%s", to, body)
         return False

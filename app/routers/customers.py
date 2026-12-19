@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr
 
 from app.bookings_service import active_package
+from app.notify import notify_in_app, send_email, send_sms
 from app.config import settings
 from app.db import db
 from app.security import MANAGERS, can_see_customer, current_staff, require_roles
@@ -112,6 +113,7 @@ async def detail(customer_id: str, user: dict = Depends(current_staff)):
     out = await enrich(c)
     out["packages"] = [clean(p) async for p in db.customer_packages.find({"customerId": c["_id"]}).sort("startDate", -1)]
     out["bookings"] = [clean(b) async for b in db.bookings.find({"customerId": c["_id"]}).sort("createdAt", -1).limit(50)]
+    out["messages"] = (c.get("messages") or [])[-10:]
     return out
 
 
@@ -206,3 +208,29 @@ def qr_png(data: str) -> StreamingResponse:
     img.save(buf, format="PNG")
     buf.seek(0)
     return StreamingResponse(buf, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+class MessageIn(BaseModel):
+    body: str
+    email: bool = False
+
+
+@router.post("/{cid}/message")
+async def message_customer(cid: str, m: MessageIn, user: dict = Depends(current_staff)):
+    """Staff send a quick text (SMS + WhatsApp) to one of their customers."""
+    c = await db.customers.find_one({"_id": cid})
+    if not c:
+        raise HTTPException(404, "Customer not found")
+    if not can_see_customer(user, c):
+        raise HTTPException(403, "This customer belongs to another staff member")
+    body = m.body.strip()[:600]
+    if len(body) < 2:
+        raise HTTPException(400, "Write a message first")
+    text = f"{body}\n- {user['name'].split(' ')[0]}, {settings.COMPANY_NAME}"
+    texted = await send_sms(c.get("phone", ""), text)
+    emailed = False
+    if m.email and c.get("email"):
+        emailed = await send_email(c["email"], f"Message from {settings.COMPANY_NAME}", "<p>" + body.replace("\n", "<br>") + f"</p><p>{user['name']}<br>{settings.COMPANY_NAME}<br>{settings.COMPANY_PHONE}</p>")
+    await notify_in_app(cid, f"Message from {settings.COMPANY_NAME}", body[:240], f"/o/{c['ownerId']}", "message")
+    await db.customers.update_one({"_id": cid}, {"$push": {"messages": {"at": now(), "by": user["_id"], "byName": user["name"], "body": body, "texted": texted, "emailed": emailed}}})
+    return {"texted": texted, "emailed": emailed}

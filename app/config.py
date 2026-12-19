@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_FROM_NUMBER: str = ""
     TWILIO_SMS_SENDER: str = ""  # registered alphanumeric sender for Nigeria, e.g. VOLTMOTORS (falls back to TWILIO_FROM_NUMBER)
-    TWILIO_WA_FROM: str = ""  # e.g. whatsapp:+14155238886 (sandbox); used for messages when no SMS number is set
+    TWILIO_WA_FROM: str = ""
+    WHATSAPP_ENABLED: bool = True  # also send every text message on WhatsApp when TWILIO_WA_FROM is set  # e.g. whatsapp:+14155238886 (sandbox); used for messages when no SMS number is set
 
     FCM_PROJECT_ID: str = ""
     FCM_SERVICE_ACCOUNT_JSON: str = ""

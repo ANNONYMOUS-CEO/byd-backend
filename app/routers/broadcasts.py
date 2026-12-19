@@ -6,7 +6,9 @@ from pydantic import BaseModel
 from app.bookings_service import active_package
 from app.config import settings
 from app.db import db
-from app.notify import device_tokens, notify_in_app, push, send_email_batch
+import asyncio
+
+from app.notify import device_tokens, notify_in_app, push, send_email_batch, send_sms
 from app.security import MANAGERS, current_staff, make_token
 from app.utils import clean, first_name, new_id, now
 
@@ -95,12 +97,18 @@ async def send(body: BroadcastIn, user: dict = Depends(current_staff)):
 <a href="{unsub}" style="color:#888">Unsubscribe from updates</a></p></div>"""
             emails.append({"to": c["email"], "subject": render(body.subject, c), "html": html})
     sent = await send_email_batch(emails) if emails else 0
+    texted = 0
+    if "text" in body.channels:
+        phones = [(c.get("phone"), render(body.body, c)) for c in customers if c.get("phone") and c.get("consent", {}).get("marketing", True)][:300]
+        for i in range(0, len(phones), 10):  # 10 at a time to stay within Twilio limits
+            res = await asyncio.gather(*[send_sms(p, f"{body.subject}\n{t}") for p, t in phones[i:i + 10]])
+            texted += sum(1 for r in res if r)
     pushed = 0
     if "push" in body.channels:
         pushed = await push(await device_tokens([c["_id"] for c in customers]), body.subject, body.body[:120])
     doc = {"_id": new_id(), "subject": body.subject, "body": body.body, "segment": body.segment, "model": body.model,
            "senderId": user["_id"], "senderName": user["name"], "recipients": len(customers),
-           "emailsQueued": len(emails), "emailsSent": sent, "pushSent": pushed, "inApp": inapp, "createdAt": now()}
+           "emailsQueued": len(emails), "emailsSent": sent, "pushSent": pushed, "textsSent": texted, "inApp": inapp, "createdAt": now()}
     await db.broadcasts.insert_one(doc)
     return clean(doc)
 

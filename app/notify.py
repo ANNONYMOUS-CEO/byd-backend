@@ -103,7 +103,7 @@ async def send_sms(to: str, body: str) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(url, auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
-                             data={"To": _to_intl(to), "From": settings.TWILIO_FROM_NUMBER, "Body": body})
+                             data={"To": _to_intl(to), "From": settings.TWILIO_SMS_SENDER or settings.TWILIO_FROM_NUMBER, "Body": body})
         return r.status_code < 300
     except Exception as e:  # pragma: no cover
         log.warning("Twilio SMS error: %s", e)
@@ -122,7 +122,7 @@ async def place_call(to: str, message: str) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(url, auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
-                             data={"To": to, "From": settings.TWILIO_FROM_NUMBER, "Twiml": twiml})
+                             data={"To": _to_intl(to), "From": settings.TWILIO_FROM_NUMBER, "Twiml": twiml})
         return r.status_code < 300
     except Exception as e:  # pragma: no cover
         log.warning("Twilio call error: %s", e)

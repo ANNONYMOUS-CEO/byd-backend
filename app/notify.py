@@ -68,9 +68,34 @@ def _twilio_ready() -> bool:
     return bool(settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_FROM_NUMBER)
 
 
+def _to_intl(n: str) -> str:
+    d = "".join(ch for ch in n if ch.isdigit())
+    if d.startswith("0") and len(d) == 11:
+        d = "234" + d[1:]
+    return "+" + d
+
+
+async def send_whatsapp(to: str, body: str) -> bool:
+    if not (settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_WA_FROM and to):
+        return False
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.TWILIO_ACCOUNT_SID}/Messages.json"
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.post(url, auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
+                             data={"To": "whatsapp:" + _to_intl(to), "From": settings.TWILIO_WA_FROM, "Body": body})
+        if r.status_code >= 300:
+            log.warning("Twilio WhatsApp %s: %s", r.status_code, r.text[:200])
+        return r.status_code < 300
+    except Exception as e:  # pragma: no cover
+        log.warning("Twilio WhatsApp error: %s", e)
+        return False
+
+
 async def send_sms(to: str, body: str) -> bool:
     if not to:
         return False
+    if not _twilio_ready() and settings.TWILIO_WA_FROM:
+        return await send_whatsapp(to, body)
     if not _twilio_ready():
         log.info("[sms:dev] to=%s body=%s", to, body)
         return False
@@ -78,7 +103,7 @@ async def send_sms(to: str, body: str) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(url, auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
-                             data={"To": to, "From": settings.TWILIO_FROM_NUMBER, "Body": body})
+                             data={"To": _to_intl(to), "From": settings.TWILIO_FROM_NUMBER, "Body": body})
         return r.status_code < 300
     except Exception as e:  # pragma: no cover
         log.warning("Twilio SMS error: %s", e)
